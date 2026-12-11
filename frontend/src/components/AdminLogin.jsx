@@ -44,19 +44,23 @@ export default function AdminLogin({ onSuccess }) {
 
   return (
     <div style={styles.page}>
-      <div
-        style={{
-          ...styles.card,
-          animation: shake ? 'shake 0.4s ease' : 'nhRise 0.4s ease',
-        }}
-      >
-        <div style={styles.header}>
-          <p style={styles.brand}>المشفى الوطني — أعزاز</p>
-          <h1 style={styles.title}>دخول الإدارة</h1>
-          <p style={styles.lead}>لوحة إدارة العيادات الخارجية</p>
-        </div>
+      <div style={styles.brandPane}>
+        <p style={styles.brandName}>المشفى الوطني — أعزاز</p>
+        <h1 style={styles.brandTitle}>إدارة العيادات الخارجية باحترافية</h1>
+        <p style={styles.brandLead}>
+          عيادات، حجوزات، أرقام أدوار، ولوحة تحكم — كل شيء في مكان واحد.
+        </p>
+        <p style={styles.brandCopy}>© 2026 المشفى الوطني — أعزاز</p>
+      </div>
 
-        <div style={styles.body}>
+      <div style={styles.formPane}>
+        <div
+          style={{
+            ...styles.card,
+            animation: shake ? 'shake 0.4s ease' : 'msRise 0.4s ease',
+          }}
+        >
+          <h2 style={styles.title}>تسجيل الدخول</h2>
           {error && <div style={styles.error}>{error}</div>}
 
           <label style={styles.label}>اسم المستخدم</label>
@@ -82,11 +86,7 @@ export default function AdminLogin({ onSuccess }) {
               autoComplete="current-password"
               style={{ ...styles.input, paddingLeft: '2.8rem' }}
             />
-            <button
-              type="button"
-              onClick={() => setShowPass(p => !p)}
-              style={styles.toggle}
-            >
+            <button type="button" onClick={() => setShowPass(p => !p)} style={styles.toggle}>
               {showPass ? 'إخفاء' : 'إظهار'}
             </button>
           </div>
@@ -95,12 +95,9 @@ export default function AdminLogin({ onSuccess }) {
             type="button"
             onClick={handleSubmit}
             disabled={loading}
-            style={{
-              ...styles.submit,
-              opacity: loading ? 0.7 : 1,
-            }}
+            style={{ ...styles.submit, opacity: loading ? 0.7 : 1 }}
           >
-            {loading ? 'جاري التحقق...' : 'تسجيل الدخول'}
+            {loading ? 'جاري التحقق...' : 'دخول'}
           </button>
         </div>
       </div>
@@ -111,70 +108,89 @@ export default function AdminLogin({ onSuccess }) {
 const styles = {
   page: {
     minHeight: '100dvh',
-    background:
-      'linear-gradient(160deg, #0b3532 0%, #143f3c 45%, #1a5550 100%)',
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+    fontFamily: 'var(--font-body)',
+    direction: 'rtl',
+  },
+  brandPane: {
+    background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 55%, #60a5fa 100%)',
+    color: '#fff',
+    padding: 'clamp(2rem, 5vw, 3.5rem)',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+  },
+  brandName: {
+    fontWeight: 800,
+    fontSize: '1.05rem',
+    marginBottom: '1.4rem',
+  },
+  brandTitle: {
+    fontSize: 'clamp(1.7rem, 4vw, 2.4rem)',
+    fontWeight: 800,
+    lineHeight: 1.35,
+    marginBottom: '0.9rem',
+    maxWidth: '14em',
+  },
+  brandLead: {
+    fontSize: '1rem',
+    lineHeight: 1.8,
+    opacity: 0.92,
+    maxWidth: '34em',
+    marginBottom: '2rem',
+  },
+  brandCopy: {
+    marginTop: 'auto',
+    fontSize: '0.78rem',
+    opacity: 0.75,
+  },
+  formPane: {
+    background: '#f8fafc',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontFamily: 'var(--font-body)',
-    direction: 'rtl',
-    padding: '1rem',
-  },
-  card: {
-    background: 'var(--nh-cloud)',
-    borderRadius: 12,
-    width: 'min(400px, 96vw)',
-    border: '1px solid rgba(255,255,255,0.12)',
-    overflow: 'hidden',
-  },
-  header: {
-    padding: '1.75rem 1.5rem 1.25rem',
-    background: 'linear-gradient(135deg, #102428, #0b3532)',
-    color: '#f4faf8',
-  },
-  brand: {
-    fontFamily: 'var(--font-display)',
-    fontSize: '1.35rem',
-    fontWeight: 700,
-    marginBottom: 6,
-  },
-  title: {
-    fontSize: '1.05rem',
-    fontWeight: 700,
-    marginBottom: 4,
-  },
-  lead: {
-    fontSize: '0.82rem',
-    opacity: 0.75,
-  },
-  body: {
     padding: '1.5rem',
   },
+  card: {
+    background: '#fff',
+    borderRadius: 16,
+    width: 'min(400px, 96vw)',
+    border: '1px solid #e2e8f0',
+    padding: '1.5rem',
+    boxShadow: '0 10px 30px rgba(15, 23, 42, 0.08)',
+  },
+  title: {
+    fontSize: '1.35rem',
+    fontWeight: 800,
+    marginBottom: '1.2rem',
+    color: '#0f172a',
+  },
   error: {
-    background: '#f8eaea',
-    border: '1px solid #e8c3c3',
-    borderRadius: 6,
+    background: '#fef2f2',
+    border: '1px solid #fecaca',
+    borderRadius: 10,
     padding: '0.7rem 0.9rem',
     marginBottom: '1rem',
     fontSize: '0.84rem',
-    color: 'var(--nh-danger)',
+    color: '#dc2626',
   },
   label: {
-    fontSize: '0.78rem',
+    fontSize: '0.8rem',
     fontWeight: 600,
-    color: 'var(--nh-ink)',
+    color: '#64748b',
     display: 'block',
     marginBottom: 6,
   },
   input: {
     width: '100%',
-    padding: '0.75rem 0.9rem',
-    borderRadius: 6,
-    border: '1px solid var(--nh-line)',
+    padding: '0.8rem 0.95rem',
+    borderRadius: 10,
+    border: '1px solid #e2e8f0',
     fontFamily: 'inherit',
-    fontSize: '0.92rem',
+    fontSize: '0.95rem',
     direction: 'rtl',
-    background: 'var(--nh-paper)',
+    background: '#fff',
   },
   toggle: {
     position: 'absolute',
@@ -185,20 +201,20 @@ const styles = {
     border: 'none',
     cursor: 'pointer',
     fontSize: '0.75rem',
-    fontWeight: 600,
-    color: 'var(--nh-teal)',
+    fontWeight: 700,
+    color: '#2563eb',
     fontFamily: 'inherit',
   },
   submit: {
     width: '100%',
     marginTop: '1.35rem',
     padding: '0.85rem',
-    borderRadius: 6,
+    borderRadius: 10,
     border: 'none',
-    background: 'var(--nh-teal)',
-    color: '#f4faf8',
+    background: '#2563eb',
+    color: '#fff',
     fontSize: '0.95rem',
-    fontWeight: 700,
+    fontWeight: 800,
     cursor: 'pointer',
     fontFamily: 'inherit',
   },

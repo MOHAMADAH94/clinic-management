@@ -1,64 +1,102 @@
-# دليل رفع نظام حجز العيادات الخارجية
-## المشفى الوطني — أعزاز
+# دليل رفع نظام حجز العيادات على استضافة موبي شوب (مشتركة / cPanel)
 
-هذا الدليل يشرح رفع ملفين:
+المشفى الوطني — أعزاز
+
+هذا الدليل يشرح رفع ملفين جاهزين من مجلد `deploy_packages`:
 1. `frontend_for_hosting.zip` — واجهة الزوار (ملفات ثابتة)
 2. `backend_for_hosting.zip` — خادم Django + API
 
 ---
 
-## المتطلبات على الاستضافة
+## متطلب مهم قبل البدء
 
-- دعم **Python 3.10+** و **Django** (يفضّل VPS أو استضافة Python مثل cPanel Application Manager / Passenger)
-- قاعدة بيانات **MySQL** أو MariaDB
-- نطاق أو نطاق فرعي للواجهة، وآخر للـ API (أو نفس الدومين بمسارات مختلفة)
+نظام الـ API مبني على **Django (Python)**.  
+على استضافة موبي شوب المشتركة تحتاج خطة تدعم واحداً مما يلي:
 
-> الاستضافة المشتركة التقليدية (PHP فقط) غالباً لا تكفي لـ Django.
+- **Setup Python App** / Python Selector + Passenger في cPanel  
+- أو SSH مع إمكانية تشغيل تطبيقات Python  
+- أو VPS صغير
+
+> خطة الاستضافة المشتركة **PHP فقط** لا تكفي لتشغيل الباكند.  
+> يمكن رفع الفرونت على أي استضافة مشتركة عادية، بينما الـ API يحتاج Python.
 
 ---
 
-## أولاً: رفع الباكند (Backend)
+## ما تم ضبطه لتوفير المساحة
 
-### 1) إنشاء قاعدة MySQL
-من لوحة الاستضافة أنشئ:
-- قاعدة بيانات مثل: `clinic_db`
-- مستخدم مثل: `clinic_user`
+| الإجراء | التفاصيل |
+|---------|----------|
+| صورة الهوية | **إلزامية** — اختيار من الاستوديو/المعرض |
+| ضغط الصورة | تُضغط في المتصفح قبل الرفع (حوالي أقل من 2MB) |
+| تنظيف تلقائي | كل **24 ساعة** تُحذف الحجوزات القديمة وصور الهوية المرتبطة بها |
+| العيادات وحساب المدير | لا تُحذف — تبقى كما هي |
+
+---
+
+## أولاً: إنشاء قاعدة MySQL
+
+من cPanel → MySQL Databases:
+
+- قاعدة: مثل `username_clinic`
+- مستخدم: مثل `username_clinicu`
 - كلمة مرور قوية
-- امنح المستخدم صلاحيات كاملة على القاعدة
+- اربط المستخدم بالقاعدة بصلاحيات كاملة
+
+احفظ الأسماء كما تظهر في اللوحة (غالباً مع بادئة اسم الحساب).
+
+---
+
+## ثانياً: رفع الباكند (Backend)
+
+### 1) إنشاء تطبيق Python في cPanel
+
+Software → **Setup Python App** → Create Application:
+
+| الحقل | قيمة مقترحة |
+|-------|-------------|
+| Python version | 3.10 أو 3.11 أو 3.12 |
+| Application root | `clinic_api` |
+| Application URL | نطاق فرعي مثل `api.yourdomain.com` أو مسار `/api-app` |
+| Application startup file | `passenger_wsgi.py` |
+| Entry point | `application` |
+
+بعد الإنشاء انسخ أمر تفعيل البيئة الافتراضية الظاهر أعلى الصفحة.
 
 ### 2) رفع الملفات
-1. فك ضغط `backend_for_hosting.zip`
-2. ارفع محتوياته إلى مجلد التطبيق على السيرفر (مثلاً `clinic_api/`)
+
+1. فك ضغط `backend_for_hosting.zip` على جهازك
+2. ارفع **كل المحتويات** إلى مجلد التطبيق (`clinic_api/`) عبر File Manager أو FTP
 3. انسخ `.env.example` إلى `.env` وعدّل القيم:
 
-```
-DJANGO_SECRET_KEY=مفتاح-عشوائي-طويل
+```env
+DJANGO_SECRET_KEY=مفتاح-عشوائي-طويل-جداً
 DJANGO_DEBUG=False
 DJANGO_ALLOWED_HOSTS=api.yourdomain.com
+DJANGO_TIME_ZONE=Asia/Damascus
 
 DB_ENGINE=mysql
-DB_NAME=clinic_db
-DB_USER=clinic_user
+DB_NAME=username_clinic
+DB_USER=username_clinicu
 DB_PASSWORD=********
-DB_HOST=127.0.0.1
+DB_HOST=localhost
 DB_PORT=3306
 
 CORS_ALLOWED_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
 CSRF_TRUSTED_ORIGINS=https://yourdomain.com,https://www.yourdomain.com,https://api.yourdomain.com
+
+BOOKING_RETENTION_HOURS=24
+CLEANUP_TOKEN=رمز-سري-طويل-عشوائي
 ```
 
-### 3) تثبيت المكتبات
-من طرفية السيرفر داخل مجلد الباكند:
+### 3) تثبيت المكتبات وتهيئة القاعدة
+
+من Terminal / SSH داخل بيئة التطبيق:
 
 ```bash
-python -m venv venv
-source venv/bin/activate        # على Windows: venv\Scripts\activate
+source ~/virtualenv/clinic_api/3.11/bin/activate   # المسار كما يظهر في Setup Python App
+cd ~/clinic_api
+
 pip install -r requirements.txt
-```
-
-### 4) تهيئة قاعدة البيانات والملفات الثابتة
-
-```bash
 python manage.py migrate
 python manage.py collectstatic --noinput
 python create_admin.py
@@ -68,46 +106,47 @@ python create_admin.py
 - المستخدم: `admin`
 - كلمة المرور: `admin123`
 
-يمكنك أيضاً:
+أو:
 ```bash
 ADMIN_USER=manager ADMIN_PASS=StrongPass123 python create_admin.py
 ```
 
-### 5) تشغيل الباكند
+### 4) صلاحيات مجلد الصور
 
-**على VPS مع Gunicorn:**
+تأكد أن المجلد قابل للكتابة:
+
 ```bash
-gunicorn clinic_backend.wsgi:application --bind 0.0.0.0:8000
+mkdir -p media/id_photos
+chmod 755 media media/id_photos
 ```
-ثم اربط Nginx/Apache بالمنفذ أو عبر reverse proxy إلى `https://api.yourdomain.com`
 
-**على cPanel (Passenger):**
-- اجعل ملف التطبيق يشير إلى `passenger_wsgi.py`
-- تأكد أن مسار المشروع صحيح داخل الملف إن لزم
+### 5) إعادة تشغيل التطبيق
+
+من صفحة Setup Python App اضغط **Restart**.
 
 ### 6) تحقق سريع
-افتح في المتصفح:
-- `https://api.yourdomain.com/api/clinics/`
-يجب أن يظهر JSON (قائمة العيادات أو قائمة فارغة).
 
-لوحة الإدارة:
-- `https://api.yourdomain.com/admin/`
+- `https://api.yourdomain.com/api/clinics/` → JSON
+- `https://api.yourdomain.com/admin/` → لوحة الإدارة
 
 ---
 
-## ثانياً: رفع الفرونت (Frontend)
+## ثالثاً: رفع الفرونت (Frontend)
 
-### 1) فك الضغط والرفع
+### 1) الرفع إلى public_html
+
 1. فك ضغط `frontend_for_hosting.zip`
-2. ارفع **كل محتويات المجلد** إلى `public_html` (أو مجلد الموقع الرئيسي)
-3. تأكد وجود الملفات:
+2. ارفع كل المحتويات إلى `public_html` (أو مجلد النطاق الرئيسي)
+3. تأكد من وجود:
    - `index.html`
    - `config.js`
    - `img.jpg`
    - مجلد `static/`
+   - ملف `.htaccess`
 
-### 2) ضبط رابط الـ API (مهم جداً)
-افتح ملف `config.js` وعدّل الرابط ليطابق عنوان الباكند:
+### 2) ربط الفرونت بالـ API
+
+عدّل `config.js`:
 
 ```js
 window.APP_CONFIG = {
@@ -115,33 +154,44 @@ window.APP_CONFIG = {
 };
 ```
 
-لا تضف شرطة مائلة زائدة في نهاية الرابط إلا إذا كان السيرفر يعتمد ذلك.
-الصيغة الصحيحة عادة: `https://api.yourdomain.com/api`
+بدون شرطة مائلة زائدة في النهاية.
 
-### 3) إعداد إعادة التوجيه (SPA)
-لكي تعمل الصفحة عند التحديث، أضف ملف `.htaccess` في جذر الفرونت (Apache):
+### 3) SSL
 
-```apache
-RewriteEngine On
-RewriteBase /
-RewriteRule ^index\.html$ - [L]
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule . /index.html [L]
-```
-
-(مضمّن أيضاً داخل الحزمة باسم `.htaccess`)
+فعّل شهادة SSL مجانية للنطاق وللنطاق الفرعي للـ API من cPanel.
 
 ---
 
-## ثالثاً: ربط الفرونت بالباكند
+## رابعاً: مهمة حذف البيانات كل 24 ساعة (Cron)
 
-1. تأكد أن `config.js` يشير إلى دومين الـ API الصحيح
-2. تأكد أن `CORS_ALLOWED_ORIGINS` في `.env` يحتوي دومين الفرونت
-3. افتح الموقع وجرّب:
-   - عرض العيادات
-   - تسجيل دور
-   - دخول الإدارة من أسفل الصفحة
+لحفظ مساحة الاستضافة المشتركة، فعّل تنظيفاً يومياً.
+
+### الطريقة المفضّلة على موبي شوب (بدون SSH دائم)
+
+cPanel → **Cron Jobs** → أضف مهمة تعمل مرة يومياً (مثلاً الساعة 03:00):
+
+```bash
+curl -fsS "https://api.yourdomain.com/api/maintenance/cleanup/?token=رمزك_من_CLEANUP_TOKEN"
+```
+
+أو:
+
+```bash
+wget -q -O - "https://api.yourdomain.com/api/maintenance/cleanup/?token=رمزك_من_CLEANUP_TOKEN"
+```
+
+استبدل `رمزك_من_CLEANUP_TOKEN` بنفس قيمة `CLEANUP_TOKEN` في ملف `.env`.
+
+الاستجابة المتوقعة JSON مثل:
+```json
+{"ok": true, "deleted_bookings": 12, "deleted_photos": 5, "retention_hours": 24}
+```
+
+### بديل عبر SSH
+
+```bash
+cd ~/clinic_api && source ~/virtualenv/clinic_api/3.11/bin/activate && python manage.py cleanup_old_bookings
+```
 
 ---
 
@@ -149,25 +199,22 @@ RewriteRule . /index.html [L]
 
 | الخدمة | مثال |
 |--------|------|
-| واجهة المرضى | `https://hospital-azaz.com` |
-| API / إدارة | `https://api.hospital-azaz.com` |
-
-أو نفس الدومين مع Proxy:
-- `/` → الفرونت
-- `/api` و `/admin` و `/static` → Django
+| واجهة المرضى | `https://yourdomain.com` |
+| API / إدارة | `https://api.yourdomain.com` |
 
 ---
 
 ## قائمة تحقق قبل الإطلاق
 
+- [ ] خطة الاستضافة تدعم Python / Setup Python App
 - [ ] `DJANGO_DEBUG=False`
-- [ ] تم تغيير `DJANGO_SECRET_KEY`
-- [ ] MySQL يعمل و`migrate` نجحت
-- [ ] تم تغيير كلمة مرور `admin`
-- [ ] `config.js` يشير لرابط API صحيح (HTTPS)
+- [ ] تم تغيير `DJANGO_SECRET_KEY` وكلمة مرور `admin`
+- [ ] MySQL و`migrate` نجحت
+- [ ] `config.js` يشير لرابط API الصحيح (HTTPS)
 - [ ] CORS مضبوط على دومين الفرونت فقط
-- [ ] HTTPS مفعّل على الفرونت والباكند
-- [ ] تجربة تسجيل دور من متصفح/جوال
+- [ ] `CLEANUP_TOKEN` مضبوط ومهمة Cron تعمل
+- [ ] مجلد `media/id_photos` قابل للكتابة
+- [ ] تجربة تسجيل دور مع صورة هوية إلزامية
 
 ---
 
@@ -176,21 +223,22 @@ RewriteRule . /index.html [L]
 | المشكلة | الحل المحتمل |
 |---------|--------------|
 | الفرونت لا يجلب العيادات | راجع `config.js` وCORS ورابط الـ API |
-| خطأ اتصال بقاعدة البيانات | راجع `DB_*` في `.env` وصلاحيات MySQL |
-| 403 عند تسجيل الدخول للإدارة | أضف الدومين إلى `CSRF_TRUSTED_ORIGINS` |
-| صفحة بيضاء بعد الرفع | تأكد أن `index.html` في الجذر وأن المسارات نسبية `/` |
-| database is locked | يحدث مع SQLite فقط — استخدم MySQL في الإنتاج |
+| خطأ قاعدة البيانات | راجع `DB_*` في `.env` (مع بادئة اسم الحساب) |
+| 403 عند دخول الإدارة | أضف الدومين إلى `CSRF_TRUSTED_ORIGINS` |
+| فشل رفع صورة الهوية | تأكد من صلاحيات `media/` ووجود Pillow |
+| صفحة بيضاء | `index.html` في جذر الموقع و`.htaccess` موجود |
+| Cron لا يحذف | تأكد أن `token` مطابق لـ `CLEANUP_TOKEN` |
 
 ---
 
-## ملاحظات أمنية
+## ملاحظات أمنية ومساحة
 
 1. لا ترفع ملف `.env` إلى مستودع عام.
-2. غيّر كلمة مرور المدير مباشرة بعد أول دخول.
-3. فعّل HTTPS دائماً.
-4. خذ نسخة احتياطية دورية من قاعدة MySQL.
+2. صورة الهوية إلزامية ومضغوطة قبل الرفع؛ التنظيف اليومي يحافظ على المساحة.
+3. التنظيف كل 24 ساعة يحذف **الحجوزات والصور القديمة فقط**، وليس العيادات.
+4. فعّل HTTPS دائماً.
+5. صدّر Excel من لوحة الإدارة قبل منتصف الليل إن احتجت أرشيفاً يومياً.
 
 ---
 
-تم تجهيز الحزمتين للاختبار ثم التحويل إلى MySQL كما اتفقتم.
-بالتوفيق لتشغيل العيادات الخارجية في المشفى الوطني بأعزاز.
+بالتوفيق لتشغيل العيادات الخارجية في المشفى الوطني بأعزاز على استضافة موبي شوب.

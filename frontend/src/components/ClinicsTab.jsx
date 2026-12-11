@@ -1,18 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
-import { clinicApi } from '../api/clinicApi';
+import { clinicApi, bookingApi } from '../api/clinicApi';
 import ClinicCard from './ClinicCard';
 import ClinicModal from './ClinicModal';
 import BookingModal from './BookingModal';
 import StatsBar from './StatsBar';
-import { bookingApi } from '../api/clinicApi';
 
 export default function ClinicsTab({ showToast, onBookingCreated }) {
   const [clinics, setClinics] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all'); // all | active | disabled
+  const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
-
   const [clinicModal, setClinicModal] = useState({ open: false, clinic: null });
   const [bookModal, setBookModal] = useState({ open: false, clinic: null });
 
@@ -35,7 +33,6 @@ export default function ClinicsTab({ showToast, onBookingCreated }) {
 
   useEffect(() => { load(); }, [load]);
 
-  // Debounce search
   useEffect(() => {
     const t = setTimeout(() => load(), 350);
     return () => clearTimeout(t);
@@ -44,10 +41,10 @@ export default function ClinicsTab({ showToast, onBookingCreated }) {
   const handleSaveClinic = async (data) => {
     if (clinicModal.clinic) {
       await clinicApi.update(clinicModal.clinic.id, data);
-      showToast('✅ تم تحديث بيانات العيادة');
+      showToast('تم تحديث بيانات العيادة');
     } else {
       await clinicApi.create(data);
-      showToast('✅ تم إضافة العيادة بنجاح');
+      showToast('تم إضافة العيادة بنجاح');
     }
     load();
   };
@@ -55,7 +52,7 @@ export default function ClinicsTab({ showToast, onBookingCreated }) {
   const handleDelete = async (id) => {
     if (!window.confirm('حذف العيادة سيؤدي إلى إلغاء جميع حجوزاتها. متابعة؟')) return;
     await clinicApi.delete(id);
-    showToast('🗑 تم حذف العيادة');
+    showToast('تم حذف العيادة');
     load();
   };
 
@@ -68,61 +65,54 @@ export default function ClinicsTab({ showToast, onBookingCreated }) {
   const handleBook = async (data) => {
     const res = await bookingApi.create(data);
     const q = res.data.queue_number;
-    showToast(q != null ? `✅ تم الحجز — رقم الدور: ${q}` : '✅ تم تأكيد الحجز بنجاح');
+    showToast(q != null ? `تم الحجز — رقم الدور: ${q}` : 'تم تأكيد الحجز بنجاح');
     onBookingCreated();
     load();
   };
 
   return (
-    <div style={{ padding: '1.75rem 2rem' }}>
+    <div style={styles.wrap}>
       <StatsBar stats={stats} loading={loading} />
 
-      {/* Section header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
-        <span style={{ fontSize: '1.2rem', fontWeight: 700, color: '#1D2939' }}>🏥 قائمة العيادات</span>
-        <div style={{ display: 'flex', gap: 10 }}>
+      <div style={styles.head}>
+        <div>
+          <h2 style={styles.title}>قائمة العيادات</h2>
+          <p style={styles.sub}>إدارة العيادات وتسجيل الأدوار من لوحة موحّدة</p>
+        </div>
+        <div style={styles.headActions}>
           <input
-            value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="🔍 بحث بالعيادة أو الطبيب..."
-            style={{
-              border: '1px solid #D0D5DD', borderRadius: 40, padding: '0.5rem 1rem',
-              width: 240, fontFamily: 'inherit', fontSize: '0.85rem', direction: 'rtl',
-            }}
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="بحث بالعيادة أو الطبيب..."
+            style={styles.input}
           />
-          <button onClick={() => setClinicModal({ open: true, clinic: null })} style={{
-            padding: '0.5rem 1.1rem', borderRadius: 32, background: '#0B5E55',
-            color: 'white', border: 'none', fontFamily: 'inherit', fontSize: '0.85rem',
-            fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
-          }}>
-            ＋ عيادة جديدة
+          <button onClick={() => setClinicModal({ open: true, clinic: null })} style={styles.primaryBtn}>
+            عيادة جديدة
           </button>
         </div>
       </div>
 
-      {/* Filters */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: '1.5rem' }}>
+      <div style={styles.filters}>
         {[['all', 'جميع العيادات'], ['active', 'نشطة فقط'], ['disabled', 'معطّلة']].map(([key, label]) => (
-          <button key={key} onClick={() => setFilter(key)} style={{
-            padding: '0.4rem 1rem', borderRadius: 40, fontSize: '0.82rem', fontWeight: 500,
-            background: filter === key ? '#0B5E55' : 'transparent',
-            border: `1px solid ${filter === key ? '#0B5E55' : '#D0D5DD'}`,
-            color: filter === key ? 'white' : '#475467', cursor: 'pointer',
-          }}>
+          <button
+            key={key}
+            onClick={() => setFilter(key)}
+            style={{
+              ...styles.chip,
+              ...(filter === key ? styles.chipOn : null),
+            }}
+          >
             {label}
           </button>
         ))}
       </div>
 
-      {/* Grid */}
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '3rem', color: '#475467' }}>⏳ جاري التحميل...</div>
+        <div style={styles.empty}>جاري التحميل...</div>
       ) : clinics.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '3rem', color: '#475467' }}>
-          <div style={{ fontSize: '3rem', opacity: 0.3 }}>🏥</div>
-          <p style={{ marginTop: '1rem' }}>لا توجد عيادات مطابقة</p>
-        </div>
+        <div style={styles.empty}>لا توجد عيادات مطابقة</div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '1.25rem' }}>
+        <div style={styles.grid}>
           {clinics.map(c => (
             <ClinicCard
               key={c.id}
@@ -152,3 +142,90 @@ export default function ClinicsTab({ showToast, onBookingCreated }) {
     </div>
   );
 }
+
+const styles = {
+  wrap: {
+    maxWidth: 1100,
+    margin: '0 auto',
+    padding: '1.5rem clamp(1rem, 3vw, 1.75rem) 2rem',
+  },
+  head: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    flexWrap: 'wrap',
+    gap: '1rem',
+    marginBottom: '1rem',
+  },
+  title: {
+    fontSize: '1.25rem',
+    fontWeight: 800,
+    color: '#0f172a',
+  },
+  sub: {
+    fontSize: '0.85rem',
+    color: '#64748b',
+    marginTop: 4,
+  },
+  headActions: {
+    display: 'flex',
+    gap: 10,
+    flexWrap: 'wrap',
+  },
+  input: {
+    border: '1px solid #e2e8f0',
+    borderRadius: 10,
+    padding: '0.55rem 0.95rem',
+    width: 240,
+    fontFamily: 'inherit',
+    fontSize: '0.85rem',
+    direction: 'rtl',
+    background: '#fff',
+  },
+  primaryBtn: {
+    padding: '0.55rem 1.1rem',
+    borderRadius: 10,
+    background: '#2563eb',
+    color: '#fff',
+    border: 'none',
+    fontFamily: 'inherit',
+    fontSize: '0.85rem',
+    fontWeight: 800,
+    cursor: 'pointer',
+  },
+  filters: {
+    display: 'flex',
+    gap: 8,
+    marginBottom: '1.25rem',
+    flexWrap: 'wrap',
+  },
+  chip: {
+    padding: '0.4rem 0.95rem',
+    borderRadius: 999,
+    fontSize: '0.82rem',
+    fontWeight: 700,
+    background: '#fff',
+    border: '1px solid #e2e8f0',
+    color: '#64748b',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+  },
+  chipOn: {
+    background: '#2563eb',
+    borderColor: '#2563eb',
+    color: '#fff',
+  },
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+    gap: '1rem',
+  },
+  empty: {
+    textAlign: 'center',
+    padding: '2.5rem',
+    color: '#64748b',
+    background: '#fff',
+    borderRadius: 16,
+    border: '1px solid #e2e8f0',
+  },
+};

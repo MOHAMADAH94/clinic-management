@@ -1,17 +1,35 @@
 :root {
-  --nh-ink: #102428;
-  --nh-deep: #0b3532;
-  --nh-teal: #1a5f57;
-  --nh-teal-soft: #2d7a70;
-  --nh-mist: #dce8e6;
-  --nh-paper: #eef4f3;
-  --nh-cloud: #f6f9f8;
-  --nh-line: #c9d8d5;
-  --nh-muted: #5a6f6c;
-  --nh-danger: #9b2c2c;
-  --nh-warn: #9a6700;
-  --font-display: 'Amiri', 'Times New Roman', serif;
+  --ms-blue: #2563eb;
+  --ms-blue-dark: #1d4ed8;
+  --ms-blue-soft: #3b82f6;
+  --ms-blue-pale: #eff6ff;
+  --ms-ink: #0f172a;
+  --ms-muted: #64748b;
+  --ms-line: #e2e8f0;
+  --ms-bg: #f8fafc;
+  --ms-white: #ffffff;
+  --ms-danger: #dc2626;
+  --ms-warn: #d97706;
+  --ms-ok: #059669;
   --font-body: 'Cairo', Tahoma, sans-serif;
+  --radius: 14px;
+  --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 20px 50px rgba(37, 99, 235, 0.18);
+
+  --nh-ink: var(--ms-ink);
+  --nh-deep: #0f172a;
+  --nh-sea: var(--ms-blue);
+  --nh-teal: var(--ms-blue);
+  --nh-gold: var(--ms-blue-soft);
+  --nh-gold-soft: #93c5fd;
+  --nh-mist: #e2e8f0;
+  --nh-paper: var(--ms-bg);
+  --nh-cloud: var(--ms-white);
+  --nh-line: var(--ms-line);
+  --nh-muted: var(--ms-muted);
+  --nh-danger: var(--ms-danger);
+  --nh-warn: var(--ms-warn);
+  --font-display: var(--font-body);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -20,20 +38,39 @@ html { scroll-behavior: smooth; }
 
 body {
   font-family: var(--font-body);
-  color: var(--nh-ink);
-  background: var(--nh-paper);
+  color: var(--ms-ink);
+  background: var(--ms-bg);
   -webkit-font-smoothing: antialiased;
+  min-height: 100%;
 }
+
+#root { min-height: 100vh; }
 
 input, select, button, textarea { font-family: inherit; }
 
 input:focus, select:focus {
-  outline: 2px solid var(--nh-teal);
+  outline: 2px solid rgba(37, 99, 235, 0.35);
   outline-offset: 1px;
+  border-color: var(--ms-blue) !important;
+}
+
+@keyframes msRise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes msFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes msPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
 }
 
 @keyframes nhRise {
-  from { opacity: 0; transform: translateY(18px); }
+  from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
@@ -44,12 +81,7 @@ input:focus, select:focus {
 
 @keyframes nhPulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
-}
-
-@keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  50% { opacity: 0.4; }
 }
 
 @keyframes shake {
@@ -61,5 +93,13 @@ input:focus, select:focus {
 }
 
 ::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-track { background: var(--nh-mist); }
-::-webkit-scrollbar-thumb { background: #9bb5b1; border-radius: 4px; }
+::-webkit-scrollbar-track { background: #f1f5f9; }
+::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

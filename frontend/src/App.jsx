@@ -1,36 +1,28 @@
 import { useState, useEffect } from 'react';
 import UserBookingPage from './components/UserBookingPage';
-import ClinicsTab      from './components/ClinicsTab';
-import BookingsTab     from './components/BookingsTab';
-import AdminLogin      from './components/AdminLogin';
+import ClinicsTab from './components/ClinicsTab';
+import BookingsTab from './components/BookingsTab';
+import AdminLogin from './components/AdminLogin';
 import { Toast, useToast } from './components/Toast';
 import { authApi } from './api/clinicApi';
 import './index.css';
 
 export default function App() {
-  // 'user' | 'login' | 'admin'
-  const [mode, setMode]           = useState('user');
+  const [mode, setMode] = useState('user');
   const [adminUser, setAdminUser] = useState(null);
-  const [adminTab, setAdminTab]   = useState('clinics');
+  const [adminTab, setAdminTab] = useState('clinics');
   const [bookingRefresh, setBookingRefresh] = useState(0);
-  const [checkingAuth, setCheckingAuth]     = useState(false);
   const { toast, showToast } = useToast();
 
-  // إذا كان هناك توكن محفوظ، تحقق منه تلقائياً
   useEffect(() => {
     const token = localStorage.getItem('clinic_access');
     if (token) {
-      setCheckingAuth(true);
       authApi.me()
-        .then(res => {
-          setAdminUser(res.data);
-          // لا تدخل admin تلقائياً — فقط احفظ بيانات المستخدم
-        })
+        .then(res => setAdminUser(res.data))
         .catch(() => {
           localStorage.removeItem('clinic_access');
           localStorage.removeItem('clinic_refresh');
-        })
-        .finally(() => setCheckingAuth(false));
+        });
     }
   }, []);
 
@@ -47,21 +39,25 @@ export default function App() {
     showToast('تم تسجيل الخروج بنجاح');
   };
 
-  // ── شاشة تسجيل الدخول ────────────────────────────────────
   if (mode === 'login') {
     return (
       <>
         <AdminLogin onSuccess={handleLoginSuccess} />
-        {/* رابط الرجوع */}
-        <div style={{
-          position: 'fixed', top: '1rem', right: '1rem', zIndex: 100,
-        }}>
-          <button onClick={() => setMode('user')} style={{
-            padding: '0.45rem 1rem', borderRadius: 4,
-            background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.28)',
-            color: 'white', fontSize: '0.8rem', cursor: 'pointer',
-            fontFamily: 'var(--font-body)', fontWeight: 600,
-          }}>
+        <div style={{ position: 'fixed', top: '1rem', right: '1rem', zIndex: 100 }}>
+          <button
+            onClick={() => setMode('user')}
+            style={{
+              padding: '0.5rem 1rem',
+              borderRadius: 10,
+              background: 'rgba(255,255,255,0.18)',
+              border: '1px solid rgba(255,255,255,0.35)',
+              color: '#fff',
+              fontSize: '0.8rem',
+              cursor: 'pointer',
+              fontFamily: 'var(--font-body)',
+              fontWeight: 700,
+            }}
+          >
             رجوع للحجز
           </button>
         </div>
@@ -69,57 +65,43 @@ export default function App() {
     );
   }
 
-  // ── واجهة المستخدم العادي ─────────────────────────────────
   if (mode === 'user') {
     return (
       <div style={{ position: 'relative' }}>
         <UserBookingPage />
-
-        <div style={{
-          textAlign: 'center',
-          padding: '1rem 1.25rem 1.75rem',
-          background: 'var(--nh-paper)',
-        }}>
+        <div style={{ textAlign: 'center', padding: '0.25rem 1.25rem 2rem' }}>
           <button
-            onClick={() => {
-              if (adminUser) {
-                setMode('admin');
-              } else {
-                setMode('login');
-              }
-            }}
+            onClick={() => setMode(adminUser ? 'admin' : 'login')}
             style={{
-              fontSize: '0.75rem',
-              color: 'var(--nh-muted)',
-              background: 'none',
-              border: '1px solid var(--nh-line)',
-              borderRadius: 4,
-              padding: '6px 14px',
+              fontSize: '0.78rem',
+              color: '#64748b',
+              background: '#fff',
+              border: '1px solid #e2e8f0',
+              borderRadius: 10,
+              padding: '0.45rem 1rem',
               cursor: 'pointer',
               fontFamily: 'var(--font-body)',
+              fontWeight: 700,
             }}
           >
             دخول الإدارة
           </button>
         </div>
-
         <Toast toast={toast} />
       </div>
     );
   }
 
-  // ── لوحة الإدارة ──────────────────────────────────────────
   return (
     <div style={{
       minHeight: '100vh',
-      background: 'var(--nh-paper)',
+      background: '#f8fafc',
       fontFamily: 'var(--font-body)',
       direction: 'rtl',
-      color: 'var(--nh-ink)',
+      color: '#0f172a',
     }}>
-
       <div style={{
-        background: 'linear-gradient(135deg, #102428 0%, #0b3532 100%)',
+        background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)',
         padding: '1.1rem clamp(1rem, 4vw, 2rem)',
         display: 'flex',
         alignItems: 'center',
@@ -127,65 +109,61 @@ export default function App() {
         gap: 12,
         flexWrap: 'wrap',
       }}>
-        <div style={{ color: '#f4faf8' }}>
-          <p style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: '1.2rem',
-            fontWeight: 700,
-            marginBottom: 2,
-          }}>
+        <div style={{ color: '#fff' }}>
+          <p style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: 2 }}>
             المشفى الوطني — أعزاز
           </p>
-          <h1 style={{ fontSize: '0.95rem', fontWeight: 600, opacity: 0.9 }}>
+          <h1 style={{ fontSize: '0.95rem', fontWeight: 700, opacity: 0.95 }}>
             لوحة إدارة العيادات الخارجية
           </h1>
-          <p style={{ fontSize: '0.72rem', opacity: 0.65, marginTop: 4 }}>
+          <p style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: 4 }}>
             مرحباً، {adminUser?.first_name || adminUser?.username}
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={() => setMode('user')} style={headerBtn}>
-            واجهة المريض
-          </button>
-          <button onClick={handleLogout} style={{ ...headerBtn, borderColor: 'rgba(255,200,200,0.35)' }}>
-            خروج
-          </button>
+          <button onClick={() => setMode('user')} style={headerBtn}>واجهة المريض</button>
+          <button onClick={handleLogout} style={{ ...headerBtn, borderColor: 'rgba(254,202,202,0.55)' }}>خروج</button>
         </div>
       </div>
 
       <div style={{
-        background: '#edf5f3',
-        borderBottom: '1px solid var(--nh-line)',
+        background: '#eff6ff',
+        borderBottom: '1px solid #dbeafe',
         padding: '0.55rem clamp(1rem, 4vw, 2rem)',
         fontSize: '0.78rem',
-        color: 'var(--nh-teal)',
+        color: '#1d4ed8',
+        fontWeight: 700,
       }}>
         وضع الإدارة — التعديلات تُحفظ مباشرة في النظام
       </div>
 
       <div style={{
         display: 'flex',
-        background: 'var(--nh-cloud)',
+        background: '#fff',
         padding: '0 clamp(1rem, 4vw, 2rem)',
-        borderBottom: '1px solid var(--nh-line)',
+        borderBottom: '1px solid #e2e8f0',
+        gap: 4,
       }}>
         {[
           { key: 'clinics', label: 'إدارة العيادات' },
           { key: 'bookings', label: 'سجل الحجوزات' },
         ].map(tab => (
-          <button key={tab.key} onClick={() => setAdminTab(tab.key)} style={{
-            padding: '0.9rem 1.2rem',
-            fontSize: '0.9rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            fontFamily: 'inherit',
-            border: 'none',
-            borderBottom: `2px solid ${adminTab === tab.key ? 'var(--nh-teal)' : 'transparent'}`,
-            color: adminTab === tab.key ? 'var(--nh-teal)' : 'var(--nh-muted)',
-            background: 'transparent',
-            transition: 'color 0.2s',
-          }}>
+          <button
+            key={tab.key}
+            onClick={() => setAdminTab(tab.key)}
+            style={{
+              padding: '0.95rem 1.2rem',
+              fontSize: '0.9rem',
+              fontWeight: 800,
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+              border: 'none',
+              borderBottom: `2px solid ${adminTab === tab.key ? '#2563eb' : 'transparent'}`,
+              color: adminTab === tab.key ? '#2563eb' : '#64748b',
+              background: 'transparent',
+            }}
+          >
             {tab.label}
           </button>
         ))}
@@ -204,13 +182,13 @@ export default function App() {
 }
 
 const headerBtn = {
-  padding: '0.45rem 1rem',
-  borderRadius: 4,
-  background: 'rgba(255,255,255,0.08)',
-  border: '1px solid rgba(255,255,255,0.22)',
-  color: 'white',
+  padding: '0.5rem 1rem',
+  borderRadius: 10,
+  background: 'rgba(255,255,255,0.14)',
+  border: '1px solid rgba(255,255,255,0.3)',
+  color: '#fff',
   fontSize: '0.8rem',
-  fontWeight: 600,
+  fontWeight: 700,
   cursor: 'pointer',
   fontFamily: 'inherit',
 };

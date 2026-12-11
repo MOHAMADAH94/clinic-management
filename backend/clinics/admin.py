@@ -31,9 +31,13 @@ class ClinicAdmin(admin.ModelAdmin):
 class BookingAdmin(admin.ModelAdmin):
     list_display = [
         'queue_number', 'patient_name', 'patient_id', 'mother_name', 'gender',
-        'marital_status', 'phone', 'clinic', 'created_at',
+        'marital_status', 'phone', 'has_id_photo', 'clinic', 'created_at',
     ]
     list_filter = ['clinic', 'gender', 'marital_status']
     search_fields = ['patient_name', 'patient_id', 'mother_name', 'phone', 'place_of_birth']
     readonly_fields = ['created_at', 'queue_number']
     ordering = ['clinic', 'queue_number']
+
+    @admin.display(boolean=True, description='صورة هوية')
+    def has_id_photo(self, obj):
+        return bool(obj.id_photo)

@@ -1,16 +1,19 @@
 from io import BytesIO
 from urllib.parse import quote
 
+from django.conf import settings
 from django.db.models import Q
 from django.http import HttpResponse
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated, AllowAny
 
+from .cleanup import cleanup_old_bookings
 from .models import Clinic, Booking
 from .serializers import ClinicSerializer, ClinicListSerializer, BookingSerializer
 
@@ -91,12 +94,41 @@ class ClinicViewSet(viewsets.ModelViewSet):
         })
 
 
+class CleanupOldBookingsView(APIView):
+    """
+    نقطة HTTP لمهمة Cron على الاستضافة المشتركة.
+    مثال: GET /api/maintenance/cleanup/?token=YOUR_CLEANUP_TOKEN
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        return self._run(request)
+
+    def post(self, request):
+        return self._run(request)
+
+    def _run(self, request):
+        expected = getattr(settings, 'CLEANUP_TOKEN', '') or ''
+        provided = (
+            request.query_params.get('token')
+            or request.data.get('token')
+            or request.headers.get('X-Cleanup-Token', '')
+        )
+        if not expected or provided != expected:
+            return Response({'detail': 'غير مصرح'}, status=status.HTTP_403_FORBIDDEN)
+
+        result = cleanup_old_bookings()
+        return Response({'ok': True, **result})
+
+
 class BookingViewSet(viewsets.ModelViewSet):
     queryset = Booking.objects.select_related('clinic').all()
     serializer_class = BookingSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_permissions(self):
-        if self.action == 'create':
+        if self.action in ('create', 'lookup'):
             return [AllowAny()]
         return [IsAuthenticated()]
 
@@ -115,6 +147,49 @@ class BookingViewSet(viewsets.ModelViewSet):
             return Response({'clinic': 'العيادة غير نشطة'}, status=status.HTTP_400_BAD_REQUEST)
         self.perform_create(serializer)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['get', 'post'], permission_classes=[AllowAny])
+    def lookup(self, request):
+        """استعلام عن الحجز برقم الهاتف — متاح للزوار."""
+        raw = (
+            request.query_params.get('phone')
+            or request.data.get('phone')
+            or ''
+        )
+        phone = ''.join(ch for ch in str(raw) if ch.isdigit())
+        if len(phone) < 8:
+            return Response(
+                {'detail': 'أدخل رقم هاتف صالحاً'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # مطابقة الرقم كاملاً أو آخر 9 أرقام (مع/بدون مفتاح الدولة)
+        tail = phone[-9:]
+        bookings = (
+            Booking.objects
+            .select_related('clinic')
+            .filter(Q(phone__icontains=tail) | Q(phone=phone))
+            .order_by('queue_number', 'created_at')
+        )
+        if not bookings.exists():
+            return Response(
+                {'detail': 'لا يوجد حجز مرتبط بهذا الرقم', 'results': []},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        results = [
+            {
+                'queue_number': b.queue_number,
+                'patient_name': b.patient_name,
+                'phone': b.phone,
+                'clinic_name': b.clinic.name,
+                'doctor': b.clinic.doctor,
+                'day': b.clinic.day,
+                'created_at': b.created_at,
+            }
+            for b in bookings
+        ]
+        return Response({'count': len(results), 'results': results})
 
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
     def export_excel(self, request):

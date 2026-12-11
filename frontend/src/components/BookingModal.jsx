@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { compressIdPhoto } from '../utils/compressImage';
 
 const EMPTY_FORM = {
   patient_id: '',
@@ -13,18 +14,65 @@ const EMPTY_FORM = {
 
 export default function BookingModal({ isOpen, onClose, onBook, clinic }) {
   const [form, setForm] = useState(EMPTY_FORM);
+  const [idPhoto, setIdPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (isOpen && clinic) {
       setForm(EMPTY_FORM);
+      setIdPhoto(null);
+      setPhotoPreview('');
       setErrors({});
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   }, [isOpen, clinic]);
 
+  useEffect(() => {
+    return () => {
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+    };
+  }, [photoPreview]);
+
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const isFull = clinic && clinic.free_slots === 0;
+
+  const handlePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setIdPhoto(null);
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+      setPhotoPreview('');
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      setErrors(prev => ({ ...prev, id_photo: 'يرجى اختيار صورة فقط' }));
+      return;
+    }
+    try {
+      const compressed = await compressIdPhoto(file);
+      const finalFile = compressed || file;
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+      setIdPhoto(finalFile);
+      setPhotoPreview(URL.createObjectURL(finalFile));
+      setErrors(prev => {
+        const next = { ...prev };
+        delete next.id_photo;
+        return next;
+      });
+    } catch {
+      setErrors(prev => ({ ...prev, id_photo: 'تعذّر معالجة الصورة' }));
+    }
+  };
+
+  const clearPhoto = () => {
+    setIdPhoto(null);
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhotoPreview('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   const handleBook = async () => {
     const e = {};
@@ -35,6 +83,7 @@ export default function BookingModal({ isOpen, onClose, onBook, clinic }) {
     if (!form.gender) e.gender = 'مطلوب';
     if (!form.marital_status) e.marital_status = 'مطلوب';
     if (!form.phone.trim()) e.phone = 'مطلوب';
+    if (!idPhoto) e.id_photo = 'صورة الهوية مطلوبة';
     if (Object.keys(e).length) { setErrors(e); return; }
 
     setSaving(true);
@@ -49,6 +98,7 @@ export default function BookingModal({ isOpen, onClose, onBook, clinic }) {
         gender: form.gender,
         marital_status: form.marital_status,
         phone: form.phone.trim(),
+        id_photo: idPhoto || undefined,
       });
       onClose();
     } catch (err) {
@@ -156,6 +206,35 @@ export default function BookingModal({ isOpen, onClose, onBook, clinic }) {
               <input value={form.phone} onChange={e => set('phone', e.target.value)}
                 placeholder="09xxxxxxxx" style={inputStyle(errors.phone)} />
             </Field>
+
+            <div style={{ marginBottom: '0.85rem' }}>
+              <label style={styles.fieldLabel}>
+                صورة الهوية — من الاستوديو
+              </label>
+              <p style={styles.photoHint}>
+                مطلوبة لإتمام التسجيل. اختر صورة من الاستوديو أو المعرض (تُضغط تلقائياً قبل الرفع).
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoChange}
+                style={styles.fileInput}
+              />
+              {photoPreview && (
+                <div style={styles.previewWrap}>
+                  <img src={photoPreview} alt="معاينة الهوية" style={styles.preview} />
+                  <button type="button" onClick={clearPhoto} style={styles.clearPhoto}>
+                    إزالة الصورة
+                  </button>
+                </div>
+              )}
+              {errors.id_photo && (
+                <span style={styles.err}>
+                  {Array.isArray(errors.id_photo) ? errors.id_photo[0] : errors.id_photo}
+                </span>
+              )}
+            </div>
 
             {errors.clinic && <p style={styles.err}>{errors.clinic}</p>}
           </div>
@@ -314,6 +393,41 @@ const styles = {
     color: 'var(--nh-ink)',
     display: 'block',
     marginBottom: 5,
+  },
+  photoHint: {
+    fontSize: '0.72rem',
+    color: 'var(--nh-muted)',
+    marginBottom: 8,
+    lineHeight: 1.6,
+  },
+  fileInput: {
+    width: '100%',
+    fontSize: '0.85rem',
+    direction: 'rtl',
+  },
+  previewWrap: {
+    marginTop: 10,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  preview: {
+    maxWidth: '100%',
+    maxHeight: 160,
+    borderRadius: 6,
+    border: '1px solid var(--nh-line)',
+    objectFit: 'cover',
+  },
+  clearPhoto: {
+    padding: '0.35rem 0.75rem',
+    borderRadius: 4,
+    border: '1px solid var(--nh-line)',
+    background: 'transparent',
+    color: 'var(--nh-danger)',
+    fontSize: '0.78rem',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
   },
   grid2: {
     display: 'grid',

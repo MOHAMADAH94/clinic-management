@@ -1,5 +1,10 @@
+import os
+import uuid
 from datetime import time
+
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 
 # دوام العيادات العام
@@ -7,6 +12,13 @@ WORK_START = time(8, 30)
 WORK_END = time(15, 30)
 BREAK_START = time(12, 0)
 BREAK_END = time(13, 30)
+
+
+def booking_id_photo_path(instance, filename):
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in ('.jpg', '.jpeg', '.png', '.webp'):
+        ext = '.jpg'
+    return f'id_photos/{uuid.uuid4().hex}{ext}'
 
 
 class Clinic(models.Model):
@@ -83,6 +95,12 @@ class Booking(models.Model):
         max_length=20, choices=MARITAL_STATUS_CHOICES, verbose_name='الحالة الاجتماعية', default=''
     )
     phone = models.CharField(max_length=20, verbose_name='رقم الهاتف', default='')
+    id_photo = models.ImageField(
+        upload_to=booking_id_photo_path,
+        blank=True,
+        null=True,
+        verbose_name='صورة الهوية',
+    )
     slot_time = models.TimeField(verbose_name='وقت الموعد', null=True, blank=True)
     queue_number = models.PositiveIntegerField(verbose_name='رقم الدور', null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -107,3 +125,15 @@ class Booking(models.Model):
         from django.db.models import Max
         last = cls.objects.filter(clinic=clinic).aggregate(m=Max('queue_number'))['m']
         return (last or 0) + 1
+
+
+@receiver(post_delete, sender=Booking)
+def delete_booking_id_photo(sender, instance, **kwargs):
+    """حذف ملف صورة الهوية من القرص عند حذف الحجز."""
+    if instance.id_photo:
+        try:
+            storage = instance.id_photo.storage
+            if storage.exists(instance.id_photo.name):
+                storage.delete(instance.id_photo.name)
+        except Exception:
+            pass

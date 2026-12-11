@@ -60,7 +60,21 @@ export const clinicApi = {
 
 export const bookingApi = {
   list:   (params={}) => api.get('/bookings/', { params }),
-  create: (data)      => api.post('/bookings/', data),
+  create: (data) => {
+    if (data?.id_photo instanceof File || data?.id_photo instanceof Blob) {
+      const fd = new FormData();
+      Object.entries(data).forEach(([key, value]) => {
+        if (value === undefined || value === null || value === '') return;
+        fd.append(key, value);
+      });
+      return api.post('/bookings/', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+    }
+    const { id_photo, ...rest } = data || {};
+    return api.post('/bookings/', rest);
+  },
   delete: (id)        => api.delete(`/bookings/${id}/`),
   exportExcel: ()     => api.get('/bookings/export_excel/', { responseType: 'blob' }),
+  lookup: (phone)     => api.get('/bookings/lookup/', { params: { phone } }),
 };

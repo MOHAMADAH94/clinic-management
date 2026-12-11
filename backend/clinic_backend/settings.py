@@ -18,6 +18,10 @@ ALLOWED_HOSTS = [
     h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '*').split(',') if h.strip()
 ]
 
+# عند ربط التطبيق بمسار مثل /backend على نفس الدومين (بدون subdomain)
+_force_script = os.environ.get('FORCE_SCRIPT_NAME', '').strip()
+FORCE_SCRIPT_NAME = _force_script or None
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -73,6 +77,7 @@ if DB_ENGINE in ('mysql', 'django.db.backends.mysql'):
             'PORT': os.environ.get('DB_PORT', '3306'),
             'OPTIONS': {
                 'charset': 'utf8mb4',
+                # جملة واحدة فقط — PyMySQL لا ينفّذ أكثر من أمر في init_command
                 'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
             },
         }
@@ -93,14 +98,33 @@ TIME_ZONE = os.environ.get('DJANGO_TIME_ZONE', 'Asia/Riyadh')
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = '/static/'
+# مع Passenger على /backend: الروابط العامة تشمل البادئة، وWhiteNoise يخدم بعد حذفها
+_script = (FORCE_SCRIPT_NAME or '').rstrip('/')
+STATIC_URL = f'{_script}/static/' if _script else '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+MEDIA_URL = f'{_script}/media/' if _script else '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+# بعد ما Passenger يحذف /backend من المسار يبقى /static/ و /media/
+WHITENOISE_STATIC_PREFIX = '/static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
     'staticfiles': {
-        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        # بدون Manifest لتجنّب 500 إذا نقص ملف من القائمة على الاستضافة
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
     },
 }
+
+# حد رفع الصور (ميغابايت) — صورة الهوية اختيارية ومضغوطة من المتصفح
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.environ.get('DATA_UPLOAD_MAX_MEMORY_SIZE', 3 * 1024 * 1024))
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.environ.get('FILE_UPLOAD_MAX_MEMORY_SIZE', 3 * 1024 * 1024))
+
+# حذف الحجوزات والصور الأقدم من هذه الساعات (افتراضي 24)
+BOOKING_RETENTION_HOURS = int(os.environ.get('BOOKING_RETENTION_HOURS', '24'))
+# رمز سري لمهمة التنظيف عبر HTTP (Cron على الاستضافة المشتركة)
+CLEANUP_TOKEN = os.environ.get('CLEANUP_TOKEN', '').strip()
 
 # CORS
 _cors = os.environ.get('CORS_ALLOWED_ORIGINS', '').strip()

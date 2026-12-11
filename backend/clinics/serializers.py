@@ -21,6 +21,7 @@ def _lock_clinic_row(clinic_id):
 
 class BookingSerializer(serializers.ModelSerializer):
     clinic_name = serializers.CharField(source='clinic.name', read_only=True)
+    id_photo_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Booking
@@ -28,12 +29,33 @@ class BookingSerializer(serializers.ModelSerializer):
             'id', 'clinic', 'clinic_name',
             'patient_id', 'patient_name', 'mother_name',
             'date_of_birth', 'place_of_birth', 'gender', 'marital_status',
-            'phone', 'queue_number', 'created_at',
+            'phone', 'id_photo', 'id_photo_url', 'queue_number', 'created_at',
         ]
-        read_only_fields = ['id', 'created_at', 'queue_number']
+        read_only_fields = ['id', 'created_at', 'queue_number', 'id_photo_url']
         extra_kwargs = {
             'patient_id': {'required': False, 'allow_blank': True},
+            'id_photo': {'required': True, 'allow_null': False},
         }
+
+    def get_id_photo_url(self, obj):
+        if not obj.id_photo:
+            return None
+        request = self.context.get('request')
+        url = obj.id_photo.url
+        if request is not None:
+            return request.build_absolute_uri(url)
+        return url
+
+    def validate_id_photo(self, value):
+        if not value:
+            raise serializers.ValidationError('صورة الهوية مطلوبة')
+        max_bytes = 2 * 1024 * 1024  # 2MB بعد الضغط من المتصفح
+        if getattr(value, 'size', 0) > max_bytes:
+            raise serializers.ValidationError('حجم صورة الهوية يجب ألا يتجاوز 2 ميغابايت')
+        content_type = getattr(value, 'content_type', '') or ''
+        if content_type and not content_type.startswith('image/'):
+            raise serializers.ValidationError('الملف يجب أن يكون صورة')
+        return value
 
     def validate_patient_name(self, value):
         name = (value or '').strip()
