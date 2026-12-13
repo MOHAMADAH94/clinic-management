@@ -13,6 +13,10 @@ export default function ClinicsTab({ showToast, onBookingCreated }) {
   const [search, setSearch] = useState('');
   const [clinicModal, setClinicModal] = useState({ open: false, clinic: null });
   const [bookModal, setBookModal] = useState({ open: false, clinic: null });
+  const [windowForm, setWindowForm] = useState({ start: '18:00', end: '22:00' });
+  const [windowNotice, setWindowNotice] = useState('');
+  const [windowOpen, setWindowOpen] = useState(false);
+  const [savingWindow, setSavingWindow] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -21,9 +25,21 @@ export default function ClinicsTab({ showToast, onBookingCreated }) {
       if (search) params.search = search;
       if (filter === 'active') params.active = 'true';
       if (filter === 'disabled') params.active = 'false';
-      const [cRes, sRes] = await Promise.all([clinicApi.list(params), clinicApi.stats()]);
+      const [cRes, sRes, wRes] = await Promise.all([
+        clinicApi.list(params),
+        clinicApi.stats(),
+        clinicApi.bookingWindow().catch(() => ({ data: null })),
+      ]);
       setClinics(cRes.data);
       setStats(sRes.data);
+      if (wRes.data) {
+        setWindowForm({
+          start: (wRes.data.start || '18:00').slice(0, 5),
+          end: (wRes.data.end || '22:00').slice(0, 5),
+        });
+        setWindowNotice(wRes.data.notice || '');
+        setWindowOpen(!!wRes.data.open);
+      }
     } catch {
       showToast('خطأ في تحميل البيانات', 'error');
     } finally {
@@ -62,6 +78,27 @@ export default function ClinicsTab({ showToast, onBookingCreated }) {
     load();
   };
 
+  const handleSaveWindow = async () => {
+    if (!windowForm.start || !windowForm.end) {
+      showToast('حدد وقت الفتح والإغلاق', 'error');
+      return;
+    }
+    setSavingWindow(true);
+    try {
+      const res = await clinicApi.saveBookingWindow({
+        start: windowForm.start,
+        end: windowForm.end,
+      });
+      setWindowNotice(res.data.notice || '');
+      setWindowOpen(!!res.data.open);
+      showToast('تم حفظ أوقات التسجيل');
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'تعذّر حفظ أوقات التسجيل', 'error');
+    } finally {
+      setSavingWindow(false);
+    }
+  };
+
   const handleBook = async (data) => {
     const res = await bookingApi.create(data);
     const q = res.data.queue_number;
@@ -77,7 +114,7 @@ export default function ClinicsTab({ showToast, onBookingCreated }) {
       <div style={styles.head}>
         <div>
           <h2 style={styles.title}>قائمة العيادات</h2>
-          <p style={styles.sub}>إدارة العيادات وتسجيل الأدوار من لوحة موحّدة</p>
+          <p style={styles.sub}>إدارة العيادات وتسجيل الأدوار من اللوحة في أي وقت. أوقات تسجيل المرضى تُضبط أدناه.</p>
         </div>
         <div style={styles.headActions}>
           <input
@@ -88,6 +125,39 @@ export default function ClinicsTab({ showToast, onBookingCreated }) {
           />
           <button onClick={() => setClinicModal({ open: true, clinic: null })} style={styles.primaryBtn}>
             عيادة جديدة
+          </button>
+        </div>
+      </div>
+
+      <div style={styles.windowCard}>
+        <div>
+          <h3 style={styles.windowTitle}>أوقات تسجيل المرضى</h3>
+          <p style={styles.windowHint}>
+            بتوقيت سوريا. التسجيل في هذه الفترة يكون ليوم العمل التالي. خارج الوقت تبقى العيادات ظاهرة دون حجز.
+          </p>
+          {windowNotice && <p style={styles.windowStatus}>{windowOpen ? 'التسجيل مفتوح الآن' : 'التسجيل مغلق الآن'}</p>}
+        </div>
+        <div style={styles.windowRow}>
+          <label style={styles.windowLabel}>
+            يبدأ
+            <input
+              type="time"
+              value={windowForm.start}
+              onChange={e => setWindowForm(f => ({ ...f, start: e.target.value }))}
+              style={styles.timeInput}
+            />
+          </label>
+          <label style={styles.windowLabel}>
+            ينتهي
+            <input
+              type="time"
+              value={windowForm.end}
+              onChange={e => setWindowForm(f => ({ ...f, end: e.target.value }))}
+              style={styles.timeInput}
+            />
+          </label>
+          <button type="button" onClick={handleSaveWindow} disabled={savingWindow} style={styles.primaryBtn}>
+            {savingWindow ? 'جاري الحفظ...' : 'حفظ الأوقات'}
           </button>
         </div>
       </div>
@@ -192,6 +262,59 @@ const styles = {
     fontSize: '0.85rem',
     fontWeight: 800,
     cursor: 'pointer',
+  },
+  windowCard: {
+    background: '#fff',
+    border: '1px solid #dbeafe',
+    borderRadius: 16,
+    padding: '1rem 1.15rem',
+    marginBottom: '1.25rem',
+    display: 'flex',
+    justifyContent: 'space-between',
+    gap: 16,
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+  },
+  windowTitle: {
+    fontSize: '1rem',
+    fontWeight: 800,
+    color: '#0f172a',
+    marginBottom: 4,
+  },
+  windowHint: {
+    fontSize: '0.8rem',
+    color: '#64748b',
+    lineHeight: 1.6,
+    maxWidth: 460,
+  },
+  windowStatus: {
+    fontSize: '0.8rem',
+    fontWeight: 800,
+    color: '#1d4ed8',
+    marginTop: 6,
+  },
+  windowRow: {
+    display: 'flex',
+    gap: 10,
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+  },
+  windowLabel: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 6,
+    fontSize: '0.78rem',
+    fontWeight: 700,
+    color: '#475569',
+  },
+  timeInput: {
+    border: '1px solid #e2e8f0',
+    borderRadius: 10,
+    padding: '0.5rem 0.7rem',
+    fontFamily: 'inherit',
+    fontSize: '0.9rem',
+    minWidth: 130,
+    background: '#fff',
   },
   filters: {
     display: 'flex',

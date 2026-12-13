@@ -90,16 +90,18 @@ export default function ClinicCard({ clinic, onBook, onEdit, onToggle, onDelete 
   );
 }
 
-function Btn({ onClick, children, danger }) {
+function Btn({ onClick, children, danger, disabled }) {
   return (
     <button
       onClick={onClick}
+      disabled={disabled}
       style={{
         padding: '0.45rem 0.85rem', borderRadius: 10, fontSize: '0.75rem', fontWeight: 700,
         background: '#fff',
         border: `1px solid ${danger ? '#fecaca' : '#e2e8f0'}`,
         color: danger ? '#dc2626' : '#334155',
-        cursor: 'pointer',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.45 : 1,
         fontFamily: 'inherit',
       }}
     >

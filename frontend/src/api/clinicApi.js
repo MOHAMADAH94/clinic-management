@@ -56,6 +56,8 @@ export const clinicApi = {
   toggleActive: (id)        => api.post(`/clinics/${id}/toggle_active/`),
   slots:        (id)        => api.get(`/clinics/${id}/slots/`),
   stats:        ()          => api.get('/clinics/stats/'),
+  bookingWindow: ()         => api.get('/booking-window/'),
+  saveBookingWindow: (data) => api.put('/booking-window/', data),
 };
 
 export const bookingApi = {

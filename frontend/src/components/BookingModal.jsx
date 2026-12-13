@@ -12,7 +12,7 @@ const EMPTY_FORM = {
   phone: '',
 };
 
-export default function BookingModal({ isOpen, onClose, onBook, clinic }) {
+export default function BookingModal({ isOpen, onClose, onBook, clinic, bookingClosed, closedMessage }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [idPhoto, setIdPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
@@ -84,6 +84,12 @@ export default function BookingModal({ isOpen, onClose, onBook, clinic }) {
     if (!form.marital_status) e.marital_status = 'مطلوب';
     if (!form.phone.trim()) e.phone = 'مطلوب';
     if (!idPhoto) e.id_photo = 'صورة الهوية مطلوبة';
+    if (bookingClosed) {
+      setErrors({
+        clinic: closedMessage || 'الحجز مغلق حالياً. يمكن التسجيل يومياً من 6:00 مساءً حتى 10:00 مساءً بتوقيت سوريا.',
+      });
+      return;
+    }
     if (Object.keys(e).length) { setErrors(e); return; }
 
     setSaving(true);
@@ -140,7 +146,11 @@ export default function BookingModal({ isOpen, onClose, onBook, clinic }) {
           يُمنح رقم الدور تلقائياً بعد إتمام التسجيل
         </div>
 
-        {isFull ? (
+        {bookingClosed ? (
+          <p style={styles.fullMsg}>
+            {closedMessage || 'الحجز مغلق حالياً. يمكن التسجيل يومياً من الساعة 6:00 مساءً حتى 10:00 مساءً بتوقيت سوريا.'}
+          </p>
+        ) : isFull ? (
           <p style={styles.fullMsg}>اكتملت أرقام الدور لهذه العيادة اليوم.</p>
         ) : (
           <div style={styles.formBlock}>
@@ -245,10 +255,10 @@ export default function BookingModal({ isOpen, onClose, onBook, clinic }) {
           <button
             type="button"
             onClick={handleBook}
-            disabled={saving || isFull}
+            disabled={saving || isFull || bookingClosed}
             style={{
               ...styles.btnPrimary,
-              opacity: (saving || isFull) ? 0.65 : 1,
+              opacity: (saving || isFull || bookingClosed) ? 0.65 : 1,
             }}
           >
             {saving ? 'جاري التسجيل...' : 'تأكيد والحصول على رقم الدور'}

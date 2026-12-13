@@ -3,6 +3,7 @@ import time
 from django.db import IntegrityError, OperationalError, connection, transaction
 from rest_framework import serializers
 
+from .booking_window import closed_message_text, is_open as booking_window_is_open
 from .models import Clinic, Booking
 
 
@@ -62,6 +63,17 @@ class BookingSerializer(serializers.ModelSerializer):
         if not name:
             raise serializers.ValidationError('الاسم الثلاثي مطلوب')
         return name
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if user and getattr(user, 'is_authenticated', False) and getattr(user, 'is_staff', False):
+            return attrs
+        if not booking_window_is_open():
+            raise serializers.ValidationError({
+                'clinic': closed_message_text(),
+            })
+        return attrs
 
     def create(self, validated_data):
         validated_data.pop('slot_time', None)

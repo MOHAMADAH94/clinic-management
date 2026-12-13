@@ -17,13 +17,18 @@ export default function UserBookingPage() {
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
   const [lookupResults, setLookupResults] = useState(null);
+  const [bookingWindow, setBookingWindow] = useState(null);
   const { toast, showToast } = useToast();
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await clinicApi.list({ active: 'true', search });
+      const [res, win] = await Promise.all([
+        clinicApi.list({ active: 'true', search }),
+        clinicApi.bookingWindow().catch(() => ({ data: null })),
+      ]);
       setClinics(res.data);
+      if (win.data) setBookingWindow(win.data);
     } catch {
       showToast('تعذّر تحميل العيادات، تأكد من تشغيل الخادم', 'error');
     } finally {
@@ -148,6 +153,18 @@ export default function UserBookingPage() {
         <div style={s.sectionHead}>
           <h2 style={s.sectionTitle}>العيادات المتاحة</h2>
           <p style={s.sectionSub}>اختر العيادة وسجّل بياناتك للحصول على رقم الدور</p>
+          <div style={{
+            ...s.windowNotice,
+            ...(bookingWindow && bookingWindow.open === false ? s.windowClosed : null),
+          }}>
+            {bookingWindow?.notice
+              || 'يبدأ التسجيل الساعة 6:00 مساءً ويغلق الساعة 10:00 مساءً بتوقيت سوريا. الحجز ليوم العمل التالي. خارج هذا الوقت تبقى العيادات ظاهرة دون إمكانية التسجيل.'}
+            {bookingWindow && (
+              <strong style={{ display: 'block', marginTop: 6 }}>
+                {bookingWindow.open ? 'الحجز مفتوح الآن' : 'الحجز مغلق حالياً — العيادات للعرض فقط'}
+              </strong>
+            )}
+          </div>
         </div>
 
         <div style={s.toolbar}>
@@ -185,6 +202,7 @@ export default function UserBookingPage() {
                 key={c.id}
                 clinic={c}
                 index={i}
+                bookingClosed={bookingWindow?.open === false}
                 onBook={() => setBookModal({ open: true, clinic: c })}
               />
             ))}
@@ -201,6 +219,8 @@ export default function UserBookingPage() {
         onClose={() => setBookModal({ open: false, clinic: null })}
         onBook={handleBook}
         clinic={bookModal.clinic}
+        bookingClosed={bookingWindow?.open === false}
+        closedMessage={bookingWindow?.closed_message}
       />
 
       {successBooking && (
@@ -212,9 +232,11 @@ export default function UserBookingPage() {
   );
 }
 
-function ClinicCard({ clinic, index, onBook }) {
+function ClinicCard({ clinic, index, onBook, bookingClosed }) {
   const full = clinic.free_slots === 0;
   const pct = clinic.occupancy_percent || 0;
+  const blocked = full || bookingClosed;
+  const btnLabel = bookingClosed ? 'الحجز مغلق الآن' : full ? 'الأدوار مكتملة' : 'احصل على رقم دور';
 
   return (
     <article style={{ ...s.clinicCard, animation: `msRise 0.4s ease ${Math.min(index * 0.04, 0.3)}s both` }}>
@@ -235,16 +257,16 @@ function ClinicCard({ clinic, index, onBook }) {
         />
       </div>
       <div style={s.clinicBottom}>
-        <span style={{ color: full ? 'var(--ms-danger)' : 'var(--ms-ok)', fontWeight: 700, fontSize: '0.85rem' }}>
-          {full ? 'مكتمل' : `نسبة الامتلاء ${pct}%`}
+        <span style={{ color: blocked ? 'var(--ms-danger)' : 'var(--ms-ok)', fontWeight: 700, fontSize: '0.85rem' }}>
+          {bookingClosed ? 'خارج أوقات الحجز' : full ? 'مكتمل' : `نسبة الامتلاء ${pct}%`}
         </span>
         <button
           type="button"
-          disabled={full}
+          disabled={blocked}
           onClick={onBook}
-          style={{ ...s.btnPrimary, ...(full ? s.btnDisabled : null), width: 'auto', padding: '0.65rem 1rem', marginTop: 0 }}
+          style={{ ...s.btnPrimary, ...(blocked ? s.btnDisabled : null), width: 'auto', padding: '0.65rem 1rem', marginTop: 0 }}
         >
-          {full ? 'الأدوار مكتملة' : 'احصل على رقم دور'}
+          {btnLabel}
         </button>
       </div>
     </article>
@@ -518,6 +540,22 @@ const s = {
   sectionSub: {
     color: 'var(--ms-muted)',
     fontSize: '0.92rem',
+  },
+  windowNotice: {
+    marginTop: 12,
+    padding: '0.85rem 1rem',
+    borderRadius: 12,
+    background: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    color: '#1e40af',
+    fontSize: '0.88rem',
+    lineHeight: 1.7,
+    fontWeight: 600,
+  },
+  windowClosed: {
+    background: '#fff7ed',
+    borderColor: '#fed7aa',
+    color: '#9a3412',
   },
   toolbar: {
     display: 'flex',

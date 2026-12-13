@@ -5,7 +5,10 @@ from django.conf import settings
 from django.db.models import Q
 from django.http import HttpResponse
 from openpyxl import Workbook
+from openpyxl.drawing.image import Image as XLImage
 from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
+from openpyxl.utils import get_column_letter
+from PIL import Image as PILImage
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -13,9 +16,35 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated, AllowAny
 
+from .booking_window import save_window, status as booking_window_status
 from .cleanup import cleanup_old_bookings
 from .models import Clinic, Booking
 from .serializers import ClinicSerializer, ClinicListSerializer, BookingSerializer
+
+
+def _excel_id_photo(photo_field):
+    """تصغير صورة الهوية لإدراجها داخل ملف الإكسل."""
+    if not photo_field:
+        return None, None
+    try:
+        photo_field.open('rb')
+        pil = PILImage.open(photo_field)
+        pil = pil.convert('RGB')
+        pil.thumbnail((160, 160))
+        buf = BytesIO()
+        pil.save(buf, format='JPEG', quality=70)
+        buf.seek(0)
+        xl_img = XLImage(buf)
+        xl_img.width = 96
+        xl_img.height = 96
+        return xl_img, buf
+    except Exception:
+        return None, None
+    finally:
+        try:
+            photo_field.close()
+        except Exception:
+            pass
 
 
 class MeView(APIView):
@@ -30,6 +59,29 @@ class MeView(APIView):
             'first_name': request.user.first_name,
             'last_name':  request.user.last_name,
         })
+
+
+class BookingWindowView(APIView):
+    """حالة نافذة الحجز اليومية بتوقيت سوريا — القراءة للجميع والتعديل للموظفين."""
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsAuthenticated()]
+
+    def get(self, request):
+        return Response(booking_window_status())
+
+    def put(self, request):
+        start = request.data.get('start')
+        end = request.data.get('end')
+        try:
+            return Response(save_window(start, end))
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    def patch(self, request):
+        return self.put(request)
 
 
 class ClinicViewSet(viewsets.ModelViewSet):
@@ -55,7 +107,7 @@ class ClinicViewSet(viewsets.ModelViewSet):
             qs = qs.filter(active=True)
         elif active == 'false':
             qs = qs.filter(active=False)
-        return qs
+        return qs.order_by('name')
 
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
     def toggle_active(self, request, pk=None):
@@ -211,8 +263,10 @@ class BookingViewSet(viewsets.ModelViewSet):
         headers = [
             'رقم الدور', 'الاسم الثلاثي', 'الرقم الوطني', 'اسم الأم',
             'تاريخ الولادة', 'مكان الولادة', 'الجنس', 'الحالة الاجتماعية',
-            'رقم الهاتف', 'تاريخ التسجيل',
+            'رقم الهاتف', 'تاريخ التسجيل', 'صورة الهوية',
         ]
+        photo_col = len(headers)
+        excel_images = []
 
         clinics = Clinic.objects.prefetch_related('bookings').order_by('name')
         used_names = set()
@@ -247,7 +301,8 @@ class BookingViewSet(viewsets.ModelViewSet):
                 cell.alignment = center
                 cell.border = thin
 
-            for b in bookings:
+            for offset, b in enumerate(bookings):
+                row_num = 3 + offset
                 ws.append([
                     b.queue_number or '',
                     b.patient_name,
@@ -259,16 +314,26 @@ class BookingViewSet(viewsets.ModelViewSet):
                     b.marital_status or '',
                     b.phone or '',
                     b.created_at.strftime('%Y-%m-%d %H:%M') if b.created_at else '',
+                    '',
                 ])
+                photo_cell = ws.cell(row=row_num, column=photo_col)
+                xl_img, buf = _excel_id_photo(b.id_photo)
+                if xl_img:
+                    xl_img.anchor = photo_cell.coordinate
+                    ws.add_image(xl_img)
+                    excel_images.append((xl_img, buf))
+                    ws.row_dimensions[row_num].height = 78
+                else:
+                    photo_cell.value = '—'
 
             for row in ws.iter_rows(min_row=3, max_row=ws.max_row, max_col=len(headers)):
                 for cell in row:
                     cell.alignment = center
                     cell.border = thin
 
-            widths = [12, 22, 16, 18, 14, 16, 10, 14, 14, 18]
+            widths = [12, 22, 16, 18, 14, 16, 10, 14, 14, 18, 16]
             for idx, width in enumerate(widths, 1):
-                ws.column_dimensions[chr(64 + idx)].width = width
+                ws.column_dimensions[get_column_letter(idx)].width = width
 
         if not wb.sheetnames:
             ws = wb.create_sheet(title='لا توجد حجوزات')

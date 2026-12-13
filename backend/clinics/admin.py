@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Clinic, Booking
+from .models import BookingWindowSettings, Clinic, Booking
 
 
 @admin.register(Clinic)
@@ -8,6 +8,7 @@ class ClinicAdmin(admin.ModelAdmin):
     list_filter = ['active', 'day']
     search_fields = ['name', 'doctor']
     list_editable = ['active']
+    ordering = ['name']
     actions = ['activate_clinics', 'deactivate_clinics']
 
     def free_slots_count(self, obj):
@@ -41,3 +42,14 @@ class BookingAdmin(admin.ModelAdmin):
     @admin.display(boolean=True, description='صورة هوية')
     def has_id_photo(self, obj):
         return bool(obj.id_photo)
+
+
+@admin.register(BookingWindowSettings)
+class BookingWindowSettingsAdmin(admin.ModelAdmin):
+    list_display = ['open_time', 'close_time', 'updated_at']
+
+    def has_add_permission(self, request):
+        return not BookingWindowSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False

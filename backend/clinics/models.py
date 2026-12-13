@@ -72,6 +72,28 @@ class Clinic(models.Model):
         return round((self.booked_slots_count() / total) * 100)
 
 
+class BookingWindowSettings(models.Model):
+    """إعداد واحد لوقت فتح وإغلاق تسجيل المرضى بتوقيت سوريا."""
+    open_time = models.TimeField(default=time(18, 0), verbose_name='وقت فتح التسجيل')
+    close_time = models.TimeField(default=time(22, 0), verbose_name='وقت إغلاق التسجيل')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'نافذة التسجيل'
+        verbose_name_plural = 'نافذة التسجيل'
+
+    def __str__(self):
+        return f'{self.open_time} – {self.close_time}'
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(
+            pk=1,
+            defaults={'open_time': time(18, 0), 'close_time': time(22, 0)},
+        )
+        return obj
+
+
 class Booking(models.Model):
     GENDER_CHOICES = [
         ('ذكر', 'ذكر'),
